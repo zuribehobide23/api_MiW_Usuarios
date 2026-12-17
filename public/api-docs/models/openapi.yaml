@@ -11,23 +11,25 @@ info:
         url: https://miw.etsisi.upm.es/
         email: miw.etsisi@upm.es
 servers:
-    -   url: '{schema}://{servername}:{port}/api/v1'
-        description: 'MiW Production server (uses live data)'
-        variables:
-            schema:
-                enum:
-                    - http
-                    - https
-                default: https
-            servername:
-                default: 127.0.0.1
-            port:
-                default: '8000'
+    - url: '{schema}://{servername}:{port}/api/v1'
+      description: 'MiW Production server (uses live data)'
+      variables:
+          schema:
+              enum:
+                  - http
+                  - https
+              default: https
+          servername:
+              default: 127.0.0.1
+          port:
+              default: '8000'
 tags:
-    -   name: '🔐 Login'
-        description: 'User login'
-    -   name: '👥 Users'
-        description: 'User management'
+    - name: '🔐 Login'
+      description: 'User login'
+    - name: '👥 Users'
+      description: 'User management'
+    - name: '📊 Results'
+      description: 'Result management'
 paths:
     /login_check:
         options:
@@ -89,7 +91,7 @@ paths:
             parameters:
                 - $ref: '#/components/parameters/format'
             security:
-                -   MiWApiSecurity: [ ]
+                - MiWApiSecurity: [ ]
             responses:
                 '200':
                     description: 'Array of users'
@@ -112,9 +114,9 @@ paths:
             description: 'Returns all users from the system that the user has access to.'
             operationId: api_users_cget_head
             parameters:
-                -   $ref: '#/components/parameters/format'
+                - $ref: '#/components/parameters/format'
             security:
-                -   MiWApiSecurity: [ ]
+                - MiWApiSecurity: [ ]
             responses:
                 '200':
                     description: '&lt;Response body is empty&gt;'
@@ -131,9 +133,9 @@ paths:
             description: 'Creates a new user'
             operationId: api_users_post
             parameters:
-                -   $ref: '#/components/parameters/format'
+                - $ref: '#/components/parameters/format'
             security:
-                -   MiWApiSecurity: [ ]
+                - MiWApiSecurity: [ ]
             requestBody:
                 $ref: '#/components/requestBodies/UserRequestBody'
             responses:
@@ -165,6 +167,7 @@ paths:
                     headers:
                         Allow:
                             $ref: '#/components/headers/Allow'
+
     '/users/{userId}':
         get:
             tags: [ '👥 Users' ]
@@ -172,10 +175,10 @@ paths:
             description: 'Returns the user identified by `userId`.'
             operationId: api_users_get
             parameters:
-                -   $ref: '#/components/parameters/userId'
-                -   $ref: '#/components/parameters/format'
+                - $ref: '#/components/parameters/userId'
+                - $ref: '#/components/parameters/format'
             security:
-                -   MiWApiSecurity: [ ]
+                - MiWApiSecurity: [ ]
             responses:
                 '200':
                     description: User
@@ -196,10 +199,10 @@ paths:
             description: 'Returns the user identified by `userId`.'
             operationId: api_users_get_head
             parameters:
-                -   $ref: '#/components/parameters/userId'
-                -   $ref: '#/components/parameters/format'
+                - $ref: '#/components/parameters/userId'
+                - $ref: '#/components/parameters/format'
             security:
-                -   MiWApiSecurity: [ ]
+                - MiWApiSecurity: [ ]
             responses:
                 '200':
                     description: '&lt;Response body is empty&gt;'
@@ -216,11 +219,11 @@ paths:
             description: 'Updates the user identified by `userId`.'
             operationId: api_users_put
             parameters:
-                -   $ref: '#/components/parameters/userId'
-                -   $ref: '#/components/parameters/ifMatchParam'
-                -   $ref: '#/components/parameters/format'
+                - $ref: '#/components/parameters/userId'
+                - $ref: '#/components/parameters/ifMatchParam'
+                - $ref: '#/components/parameters/format'
             security:
-                -   MiWApiSecurity: [ ]
+                - MiWApiSecurity: [ ]
             requestBody:
                 $ref: '#/components/requestBodies/UserRequestBody'
             responses:
@@ -246,10 +249,10 @@ paths:
             description: 'Deletes the user identified by `userId`.'
             operationId: api_users_delete
             parameters:
-                -   $ref: '#/components/parameters/userId'
-                -   $ref: '#/components/parameters/format'
+                - $ref: '#/components/parameters/userId'
+                - $ref: '#/components/parameters/format'
             security:
-                -   MiWApiSecurity: [ ]
+                - MiWApiSecurity: [ ]
             responses:
                 '204':
                     description: 'User deleted &lt;Response body is empty&gt;'
@@ -265,7 +268,231 @@ paths:
             description: 'Return a `Allow` header with a comma separated list of HTTP supported methods.'
             operationId: api_users_options_id
             parameters:
-                -   $ref: '#/components/parameters/userId'
+                - $ref: '#/components/parameters/userId'
+            responses:
+                '204':
+                    description: '`Allow` header _&lt;Response body is empty&gt;_'
+                    headers:
+                        Allow:
+                            $ref: '#/components/headers/Allow'
+
+    /results:
+        get:
+            tags: [ '📊 Results' ]
+            summary: Retrieves the collection of Result resources.
+            description: 'Returns all results for `ROLE_ADMIN`, or only the authenticated user''s results for `ROLE_USER`.'
+            operationId: api_results_cget
+            parameters:
+                - $ref: '#/components/parameters/format'
+            security:
+                - MiWApiSecurity: [ ]
+            responses:
+                '200':
+                    description: 'Array of results'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    results:
+                                        description: 'Results array'
+                                        type: array
+                                        items:
+                                            type: object
+                                            properties:
+                                                result:
+                                                    $ref: '#/components/schemas/Result'
+                    headers:
+                        ETag:
+                            $ref: '#/components/headers/ETag'
+                '304':
+                    description: '`NOT MODIFIED`: cached version is still valid'
+                '401':
+                    $ref: '#/components/responses/401_Unauthorized_Response'
+                '404':
+                    $ref: '#/components/responses/404_Resource_Not_Found_Response'
+        head:
+            tags: [ '📊 Results' ]
+            summary: Retrieves the collection of Result resources.
+            description: 'Returns headers for the results collection that the user has access to.'
+            operationId: api_results_cget_head
+            parameters:
+                - $ref: '#/components/parameters/format'
+            security:
+                - MiWApiSecurity: [ ]
+            responses:
+                '200':
+                    description: '&lt;Response body is empty&gt;'
+                    headers:
+                        ETag:
+                            $ref: '#/components/headers/ETag'
+                '304':
+                    description: '`NOT MODIFIED`: cached version is still valid'
+                '401':
+                    $ref: '#/components/responses/401_Unauthorized_Response'
+                '404':
+                    $ref: '#/components/responses/404_Resource_Not_Found_Response'
+        post:
+            tags: [ '📊 Results' ]
+            summary: Creates a Result resource.
+            description: 'Creates a new result. `ROLE_ADMIN` can assign any existing user ID; `ROLE_USER` can only create results for themselves.'
+            operationId: api_results_post
+            parameters:
+                - $ref: '#/components/parameters/format'
+            security:
+                - MiWApiSecurity: [ ]
+            requestBody:
+                $ref: '#/components/requestBodies/ResultPostRequestBody'
+            responses:
+                '201':
+                    description: '`Created`: result created'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    result:
+                                        $ref: '#/components/schemas/Result'
+                    headers:
+                        Location:
+                            $ref: '#/components/headers/Location'
+                '400':
+                    $ref: '#/components/responses/400_Result_BadRequest_Response'
+                '401':
+                    $ref: '#/components/responses/401_Unauthorized_Response'
+                '403':
+                    $ref: '#/components/responses/403_Forbidden_Response'
+                '422':
+                    $ref: '#/components/responses/422_Result_UnprocessableEntity_Response'
+        options:
+            tags: [ '📊 Results' ]
+            summary: Provides the list of HTTP supported methods.
+            description: 'Return a `Allow` header with a comma separated list of HTTP supported methods.'
+            operationId: api_results_coptions
+            responses:
+                '204':
+                    description: '`Allow` header _&lt;Response body is empty&gt;_'
+                    headers:
+                        Allow:
+                            $ref: '#/components/headers/Allow'
+
+    '/results/{resultId}':
+        get:
+            tags: [ '📊 Results' ]
+            summary: Retrieves a Result resource based on a single ID.
+            description: 'Returns the result identified by `resultId` (`ROLE_ADMIN` or owner only).'
+            operationId: api_results_get
+            parameters:
+                - $ref: '#/components/parameters/resultId'
+                - $ref: '#/components/parameters/format'
+            security:
+                - MiWApiSecurity: [ ]
+            responses:
+                '200':
+                    description: Result
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    result:
+                                        $ref: '#/components/schemas/Result'
+                    headers:
+                        ETag:
+                            $ref: '#/components/headers/ETag'
+                '304':
+                    description: '`NOT MODIFIED`: cached version is still valid'
+                '401':
+                    $ref: '#/components/responses/401_Unauthorized_Response'
+                '403':
+                    $ref: '#/components/responses/403_Forbidden_Response'
+                '404':
+                    $ref: '#/components/responses/404_Resource_Not_Found_Response'
+        head:
+            tags: [ '📊 Results' ]
+            summary: Retrieves a Result resource based on a single ID.
+            description: 'Returns headers for the result identified by `resultId` (`ROLE_ADMIN` or owner only).'
+            operationId: api_results_get_head
+            parameters:
+                - $ref: '#/components/parameters/resultId'
+                - $ref: '#/components/parameters/format'
+            security:
+                - MiWApiSecurity: [ ]
+            responses:
+                '200':
+                    description: '&lt;Response body is empty&gt;'
+                    headers:
+                        ETag:
+                            $ref: '#/components/headers/ETag'
+                '304':
+                    description: '`NOT MODIFIED`: cached version is still valid'
+                '401':
+                    $ref: '#/components/responses/401_Unauthorized_Response'
+                '403':
+                    $ref: '#/components/responses/403_Forbidden_Response'
+                '404':
+                    $ref: '#/components/responses/404_Resource_Not_Found_Response'
+        put:
+            tags: [ '📊 Results' ]
+            summary: Updates the Result resource.
+            description: 'Updates the result identified by `resultId` (`ROLE_ADMIN` or owner only). Requires valid `If-Match` header.'
+            operationId: api_results_put
+            parameters:
+                - $ref: '#/components/parameters/resultId'
+                - $ref: '#/components/parameters/ifMatchParam'
+                - $ref: '#/components/parameters/format'
+            security:
+                - MiWApiSecurity: [ ]
+            requestBody:
+                $ref: '#/components/requestBodies/ResultPutRequestBody'
+            responses:
+                '209':
+                    description: '`Content Returned`: result previously existed and is now updated'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    result:
+                                        $ref: '#/components/schemas/Result'
+                '400':
+                    $ref: '#/components/responses/400_Result_BadRequest_Response'
+                '401':
+                    $ref: '#/components/responses/401_Unauthorized_Response'
+                '403':
+                    $ref: '#/components/responses/403_Forbidden_Response'
+                '404':
+                    $ref: '#/components/responses/404_Resource_Not_Found_Response'
+                '412':
+                    $ref: '#/components/responses/412_Precondition_Failed_Response'
+                '422':
+                    $ref: '#/components/responses/422_Result_UnprocessableEntity_Response'
+        delete:
+            tags: [ '📊 Results' ]
+            summary: Removes the Result resource.
+            description: 'Deletes the result identified by `resultId` (`ROLE_ADMIN` or owner only).'
+            operationId: api_results_delete
+            parameters:
+                - $ref: '#/components/parameters/resultId'
+                - $ref: '#/components/parameters/format'
+            security:
+                - MiWApiSecurity: [ ]
+            responses:
+                '204':
+                    description: 'Result deleted &lt;Response body is empty&gt;'
+                '401':
+                    $ref: '#/components/responses/401_Unauthorized_Response'
+                '403':
+                    $ref: '#/components/responses/403_Forbidden_Response'
+                '404':
+                    $ref: '#/components/responses/404_Resource_Not_Found_Response'
+        options:
+            tags: [ '📊 Results' ]
+            summary: Provides the list of HTTP supported methods.
+            description: 'Return a `Allow` header with a comma separated list of HTTP supported methods.'
+            operationId: api_results_options_id
+            parameters:
+                - $ref: '#/components/parameters/resultId'
             responses:
                 '204':
                     description: '`Allow` header _&lt;Response body is empty&gt;_'
@@ -330,6 +557,55 @@ components:
                             href: /api/v1/users
                         self:
                             href: /api/v1/users/1508
+        Result:
+            type: object
+            properties:
+                id:
+                    description: 'Result Id'
+                    type: integer
+                    format: int64
+                    readOnly: true
+                result:
+                    description: 'Result value'
+                    type: integer
+                    format: int64
+                user:
+                    description: 'Owner user'
+                    $ref: '#/components/schemas/User'
+                time:
+                    description: 'Result timestamp (Y-m-d H:i:s)'
+                    type: string
+                    format: date-time
+                _links:
+                    description: link relations
+                    readOnly: true
+                    type: object
+                    properties:
+                        parent:
+                            type: object
+                            properties: { "href": { "type": "string", "format": "url" } }
+                        self:
+                            type: object
+                            properties: { "href": { "type": "string", "format": "url" } }
+            example:
+                result:
+                    id: 1
+                    result: 2026
+                    user:
+                        id: 1
+                        email: 'admin1@miw.upm.es'
+                        roles: [ 'ROLE_ADMIN', 'ROLE_USER' ]
+                        _links:
+                            parent:
+                                href: /api/v1/users
+                            self:
+                                href: /api/v1/users/1
+                    time: '2026-12-17 16:45:00'
+                    _links:
+                        parent:
+                            href: /api/v1/results
+                        self:
+                            href: /api/v1/results/1
         Message:
             type: object
             description: HTTP response message
@@ -355,6 +631,15 @@ components:
                     examples:
                         response-400:
                             $ref: '#/components/examples/response-400'
+        400_Result_BadRequest_Response:
+            description: "`BAD REQUEST`: invalid or non-existent user ID"
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Message'
+                    examples:
+                        response-400-result:
+                            $ref: '#/components/examples/response-400-result'
         401_Unauthorized_Response:
             description: '`UNAUTHORIZED`: invalid Authorization header'
             content:
@@ -400,6 +685,15 @@ components:
                     examples:
                         response-422:
                             $ref: '#/components/examples/response-422'
+        422_Result_UnprocessableEntity_Response:
+            description: "`UNPROCESSABLE ENTITY`: invalid or missing result value, or invalid time format"
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Message'
+                    examples:
+                        response-422-result:
+                            $ref: '#/components/examples/response-422-result'
 
     requestBodies:
         UserRequestBody:
@@ -429,6 +723,54 @@ components:
                             email: User_email@example.com
                             password: User_password
                             roles: [ 'ROLE_ADMIN' ]
+        ResultPostRequestBody:
+            description: "`Result` data (`result` is required; `user` and `time` are optional)"
+            required: true
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        required: [ result ]
+                        properties:
+                            result:
+                                description: 'Result integer value'
+                                type: integer
+                                format: int64
+                            user:
+                                description: 'Owner user ID (defaults to authenticated user)'
+                                type: integer
+                                format: int64
+                            time:
+                                description: 'Result timestamp (defaults to current time)'
+                                type: string
+                                format: date-time
+                        example:
+                            result: 2026
+                            user: 1
+                            time: '2026-12-17 16:45:00'
+        ResultPutRequestBody:
+            description: "`Result` fields to update (all optional)"
+            required: true
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        properties:
+                            result:
+                                description: 'Result integer value'
+                                type: integer
+                                format: int64
+                            user:
+                                description: 'Owner user ID (`ROLE_ADMIN` can reassign to any existing user)'
+                                type: integer
+                                format: int64
+                            time:
+                                description: 'Result timestamp'
+                                type: string
+                                format: date-time
+                        example:
+                            result: 4040
+                            time: '2026-12-17 17:00:00'
         LoginRequestBody:
             description: Registered user **e-mail** and **password**
             required: true
@@ -465,6 +807,12 @@ components:
             description: 'ID of user'
             required: true
             schema: { "type": "integer", pattern: '^\d+$' }
+        resultId:
+            name: resultId
+            in: path
+            description: 'ID of result'
+            required: true
+            schema: { "type": "integer", pattern: '^\d+$' }
         ifMatchParam:
             name: If-Match
             in: header
@@ -489,6 +837,10 @@ components:
             value:
                 code: 400
                 message: 'BAD REQUEST: e-mail already exists'
+        response-400-result:
+            value:
+                code: 400
+                message: 'BAD REQUEST'
         response-401:
             value:
                 code: 401
@@ -509,6 +861,10 @@ components:
             value:
                 code: 422
                 message: 'UNPROCESSABLE ENTITY: e-mail or password is left out'
+        response-422-result:
+            value:
+                code: 422
+                message: 'UNPROCESSABLE ENTITY'
 
     securitySchemes:
         MiWApiSecurity:
