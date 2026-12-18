@@ -70,11 +70,9 @@ class UserTest extends TestCase
     public function testGetSetEmail(): void
     {
         $userEmail = self::$faker->email();
+        assert($userEmail !== '');
         self::$usuario->setEmail($userEmail);
-        self::assertSame(
-            $userEmail,
-            self::$usuario->getEmail()
-        );
+        self::assertSame($userEmail, self::$usuario->getEmail());
     }
 
     /**
