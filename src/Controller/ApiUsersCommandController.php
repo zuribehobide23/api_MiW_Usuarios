@@ -119,8 +119,9 @@ class ApiUsersCommandController extends AbstractController implements ApiUsersCo
         );
         $user->setPassword($hashedPassword);
         // roles
-        (!$postData->has(User::ROLES_ATTR) && is_array($postData->all(User::ROLES_ATTR)))
-            ?: $user->setRoles($postData->all(User::ROLES_ATTR));
+        if ($postData->has(User::ROLES_ATTR)) {
+            $user->setRoles($postData->all(User::ROLES_ATTR));
+        }
 
         $this->entityManager->persist($user);
         $this->entityManager->flush();
@@ -188,14 +189,19 @@ class ApiUsersCommandController extends AbstractController implements ApiUsersCo
 
         // email
         if ($postData->has(User::EMAIL_ATTR)) {
+            $email = strval($postData->get(User::EMAIL_ATTR));
+            if ($email === '') {    // 422 - Unprocessable Entity
+                return Utils::errorMessage(Response::HTTP_UNPROCESSABLE_ENTITY, null, $format);
+            }
+
             $user_exist = $this->entityManager
                 ->getRepository(User::class)
-                ->findOneBy([ User::EMAIL_ATTR => $postData->get(User::EMAIL_ATTR) ]);
+                ->findOneBy([ User::EMAIL_ATTR => $email ]);
 
             if ($user_exist instanceof User) {    // 400 - Bad Request
                 return Utils::errorMessage(Response::HTTP_BAD_REQUEST, null, $format);
             }
-            $targetUser->setEmail(strval($postData->get(User::EMAIL_ATTR)));
+            $targetUser->setEmail($email);
         }
 
         // password
@@ -209,7 +215,7 @@ class ApiUsersCommandController extends AbstractController implements ApiUsersCo
         }
 
         // roles
-        if ($postData->has(User::ROLES_ATTR) && is_array($postData->all(User::ROLES_ATTR))) {
+        if ($postData->has(User::ROLES_ATTR)) {
             if (
                 in_array(self::ROLE_ADMIN, $postData->all(User::ROLES_ATTR), true)
                 && !$this->isGranted(self::ROLE_ADMIN)

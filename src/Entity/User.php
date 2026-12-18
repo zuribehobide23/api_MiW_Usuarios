@@ -49,6 +49,7 @@ class User implements UserInterface, JWTUserInterface, PasswordUpgraderInterface
     #[Serializer\SerializedName(User::EMAIL_ATTR), Serializer\XmlElement(cdata: false)]
     protected string $email;
 
+    /** @var string[] */
     #[ORM\Column(
         name: 'roles',
         type: 'json',
