@@ -11,6 +11,7 @@ use Symfony\Component\HttpFoundation\{Request, Response};
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasher;
 use Throwable;
+use Doctrine\Persistence\ManagerRegistry;
 
 /**
  * Class BaseTestCase
@@ -61,10 +62,10 @@ class BaseTestCase extends WebTestCase
         ];
 
         try { // Regenera las tablas con todas las entidades mapeadas
+            /** @var ManagerRegistry $doctrine */
+            $doctrine = self::$container->get('doctrine');
             /** @var EntityManagerInterface $e_manager */
-            $e_manager = self::$container
-                ->get('doctrine')
-                ->getManager();
+            $e_manager = $doctrine->getManager();
 
             $metadata = $e_manager
                 ->getMetadataFactory()
@@ -78,8 +79,9 @@ class BaseTestCase extends WebTestCase
         }
 
         // Obtener servicio Password Hasher
-        self::$passwordHasher = self::$container
-            ->get('security.user_password_hasher');
+        /** @var UserPasswordHasher $hasher */
+        $hasher = self::$container->get('security.user_password_hasher');
+        self::$passwordHasher = $hasher;
 
         $role_user = self::createUser(
             self::$role_user[User::EMAIL_ATTR],
