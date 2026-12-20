@@ -500,6 +500,74 @@ paths:
                         Allow:
                             $ref: '#/components/headers/Allow'
 
+    '/users/{userId}/results':
+        get:
+            tags: [ '📊 Results' ]
+            summary: Retrieves all results for a specific user.
+            description: 'Returns all results for `userId` (`ROLE_ADMIN` or owner only).'
+            operationId: api_users_results_cget
+            parameters:
+                -   $ref: '#/components/parameters/userId'
+                -   $ref: '#/components/parameters/format'
+            security:
+                -   MiWApiSecurity: [ ]
+            responses:
+                '200':
+                    description: 'Array of results for the user'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    results:
+                                        type: array
+                                        items:
+                                            $ref: '#/components/schemas/Result'
+                '401':
+                    $ref: '#/components/responses/401_Unauthorized_Response'
+                '403':
+                    $ref: '#/components/responses/403_Forbidden_Response'
+                '404':
+                    $ref: '#/components/responses/404_Resource_Not_Found_Response'
+        delete:
+            tags: [ '📊 Results' ]
+            summary: Deletes all results for a specific user.
+            description: 'Removes all results belonging to `userId` (`ROLE_ADMIN` or owner only).'
+            operationId: api_users_results_delete
+            parameters:
+                -   $ref: '#/components/parameters/userId'
+                -   $ref: '#/components/parameters/format'
+            security:
+                -   MiWApiSecurity: [ ]
+            responses:
+                '204':
+                    description: 'Results deleted &lt;Response body is empty&gt;'
+                '401':
+                    $ref: '#/components/responses/401_Unauthorized_Response'
+                '403':
+                    $ref: '#/components/responses/403_Forbidden_Response'
+                '404':
+                    $ref: '#/components/responses/404_Resource_Not_Found_Response'
+    '/results/stats':
+        get:
+            tags: [ '📊 Results' ]
+            summary: Returns statistics for accessible results.
+            description: 'Returns global statistics for `ROLE_ADMIN`, or only the authenticated user''s statistics for `ROLE_USER`.'
+            operationId: api_results_stats
+            parameters:
+                -   $ref: '#/components/parameters/format'
+            security:
+                -   MiWApiSecurity: [ ]
+            responses:
+                '200':
+                    description: 'Statistics for accessible results'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ResultStats'
+                '401':
+                    $ref: '#/components/responses/401_Unauthorized_Response'
+
 components:
     headers:
         ETag:
@@ -620,6 +688,26 @@ components:
             example:
                 code: 200
                 message: Ok
+        ResultStats:
+            type: object
+            required: [ count, sum ]
+            properties:
+                count:
+                    type: integer
+                    example: 3
+                sum:
+                    type: integer
+                    example: 55
+                min:
+                    type: integer
+                    example: 10
+                max:
+                    type: integer
+                    example: 25
+                avg:
+                    type: number
+                    format: float
+                    example: 18.33
 
     responses:
         400_BadRequest_Response:

@@ -2,8 +2,15 @@
 
 namespace App\Tests\Controller;
 
-use App\Controller\{ApiResultsCommandController, ApiResultsQueryController, ApiResultsQueryInterface};
+use App\Controller\{
+    ApiResultsCommandController,
+    ApiResultsQueryController,
+    ApiResultsQueryInterface,
+    ApiUserResultsController,
+};
 use App\Entity\{Result, User};
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\Persistence\ManagerRegistry;
 use Generator;
 use PHPUnit\Framework\Attributes\{CoversClass, DataProvider, Depends, Group};
 use Symfony\Component\HttpFoundation\{Request, Response};
@@ -11,6 +18,7 @@ use Symfony\Component\HttpFoundation\{Request, Response};
 #[Group('controllers')]
 #[CoversClass(ApiResultsQueryController::class)]
 #[CoversClass(ApiResultsCommandController::class)]
+#[CoversClass(ApiUserResultsController::class)]
 class ApiResultsControllerTest extends BaseTestCase
 {
     private const string RUTA_API = ApiResultsQueryInterface::RUTA_API;
@@ -972,5 +980,254 @@ class ApiResultsControllerTest extends BaseTestCase
         yield 'getAction404'    => [Request::METHOD_GET];
         yield 'putAction404'    => [Request::METHOD_PUT];
         yield 'deleteAction404' => [Request::METHOD_DELETE];
+    }
+    private function getEntityManager(): EntityManagerInterface
+    {
+        /** @var ManagerRegistry $doctrine */
+        $doctrine = self::$container->get('doctrine');
+        /** @var EntityManagerInterface $em */
+        $em = $doctrine->getManager();
+
+        return $em;
+    }
+
+    private function getRoleUser(): User
+    {
+        $user = $this->getEntityManager()
+            ->getRepository(User::class)
+            ->findOneBy([User::EMAIL_ATTR => self::$role_user[User::EMAIL_ATTR]]);
+        self::assertInstanceOf(User::class, $user);
+
+        return $user;
+    }
+
+    private function createTestUser(string $email): User
+    {
+        $em = $this->getEntityManager();
+        $user = new User($email, 'Password123!');
+        $em->persist($user);
+        $em->flush();
+
+        return $user;
+    }
+
+    private function createTestResult(int $value, User $user): Result
+    {
+        $em = $this->getEntityManager();
+        $result = new Result($value, $user);
+        $em->persist($result);
+        $em->flush();
+
+        return $result;
+    }
+
+    public function testGetResultsByUserUnauthorized401(): void
+    {
+        self::$client->request(Request::METHOD_GET, '/api/v1/users/1/results.json');
+        $this->checkResponseErrorMessage(
+            self::$client->getResponse(),
+            Response::HTTP_UNAUTHORIZED
+        );
+    }
+
+    public function testGetResultsByUserNotFound404(): void
+    {
+        self::$client->request(
+            Request::METHOD_GET,
+            '/api/v1/users/999999/results.json',
+            [],
+            [],
+            $this->getAdminHeaders()
+        );
+        $this->checkResponseErrorMessage(
+            self::$client->getResponse(),
+            Response::HTTP_NOT_FOUND
+        );
+    }
+
+    public function testGetResultsByUserForbidden403(): void
+    {
+        $otherUser = $this->createTestUser('other-get@miw.upm.es');
+
+        self::$client->request(
+            Request::METHOD_GET,
+            '/api/v1/users/' . $otherUser->getId() . '/results.json',
+            [],
+            [],
+            $this->getUserHeaders()
+        );
+        $this->checkResponseErrorMessage(
+            self::$client->getResponse(),
+            Response::HTTP_FORBIDDEN
+        );
+    }
+
+    #[Depends('testResultStatus404NotFound')]
+    public function testGetResultsStats(): void
+    {
+        // 401 sin token
+        self::$client->request(Request::METHOD_GET, '/api/v1/results/stats.json');
+        $this->checkResponseErrorMessage(
+            self::$client->getResponse(),
+            Response::HTTP_UNAUTHORIZED
+        );
+
+        $em = $this->getEntityManager();
+        $em->createQuery('DELETE FROM App\Entity\Result r')->execute();
+
+        // Caso vacío
+        self::$client->request(Request::METHOD_GET, '/api/v1/results/stats.json', [], [], $this->getAdminHeaders());
+        self::assertSame(Response::HTTP_OK, self::$client->getResponse()->getStatusCode());
+        self::assertSame(
+            ['count' => 0, 'sum' => 0],
+            json_decode((string) self::$client->getResponse()->getContent(), true)
+        );
+
+        // Valores [10, 20, 25] para user1 y [100] para otro usuario
+        $ownUser = $this->getRoleUser();
+        $otherUser = $this->createTestUser('other-stats@miw.upm.es');
+        $this->createTestResult(10, $ownUser);
+        $this->createTestResult(20, $ownUser);
+        $this->createTestResult(25, $ownUser);
+        $this->createTestResult(100, $otherUser);
+
+        // ROLE_USER: solo sus 3 resultados (avg = 18.33 mata mutaciones en round)
+        self::$client->request(Request::METHOD_GET, '/api/v1/results/stats.json', [], [], $this->getUserHeaders());
+        self::assertSame(Response::HTTP_OK, self::$client->getResponse()->getStatusCode());
+        self::assertSame(
+            ['count' => 3, 'sum' => 55, 'min' => 10, 'max' => 25, 'avg' => 18.33],
+            json_decode((string) self::$client->getResponse()->getContent(), true)
+        );
+
+        // ROLE_ADMIN: estadísticas globales (4 resultados)
+        self::$client->request(Request::METHOD_GET, '/api/v1/results/stats.json', [], [], $this->getAdminHeaders());
+        self::assertSame(Response::HTTP_OK, self::$client->getResponse()->getStatusCode());
+        self::assertSame(
+            ['count' => 4, 'sum' => 155, 'min' => 10, 'max' => 100, 'avg' => 38.75],
+            json_decode((string) self::$client->getResponse()->getContent(), true)
+        );
+
+        // HEAD 200 sin cuerpo
+        self::$client->request(Request::METHOD_HEAD, '/api/v1/results/stats.json', [], [], $this->getAdminHeaders());
+        self::assertSame(Response::HTTP_OK, self::$client->getResponse()->getStatusCode());
+        self::assertEmpty(self::$client->getResponse()->getContent());
+
+        $em->createQuery('DELETE FROM App\Entity\Result r')->execute();
+    }
+
+    #[Depends('testGetResultsStats')]
+    public function testGetResultsByUserAndAdminOk200(): void
+    {
+        $ownUser = $this->getRoleUser();
+        $otherUser = $this->createTestUser('other-ok@miw.upm.es');
+        $this->createTestResult(10, $ownUser);
+        $this->createTestResult(20, $otherUser);
+
+        self::$client->request(
+            Request::METHOD_GET,
+            '/api/v1/users/' . $ownUser->getId() . '/results.json',
+            [],
+            [],
+            $this->getUserHeaders()
+        );
+        self::assertSame(Response::HTTP_OK, self::$client->getResponse()->getStatusCode());
+        $data = json_decode((string) self::$client->getResponse()->getContent(), true);
+        self::assertCount(1, $data['results']);
+
+        self::$client->request(
+            Request::METHOD_HEAD,
+            '/api/v1/users/' . $ownUser->getId() . '/results.json',
+            [],
+            [],
+            $this->getUserHeaders()
+        );
+        self::assertSame(Response::HTTP_OK, self::$client->getResponse()->getStatusCode());
+        self::assertEmpty(self::$client->getResponse()->getContent());
+
+        self::$client->request(
+            Request::METHOD_GET,
+            '/api/v1/users/' . $otherUser->getId() . '/results.json',
+            [],
+            [],
+            $this->getAdminHeaders()
+        );
+        self::assertSame(Response::HTTP_OK, self::$client->getResponse()->getStatusCode());
+        $adminData = json_decode((string) self::$client->getResponse()->getContent(), true);
+        self::assertCount(1, $adminData['results']);
+
+        $this->getEntityManager()->createQuery('DELETE FROM App\Entity\Result r')->execute();
+    }
+
+    #[Depends('testGetResultsByUserAndAdminOk200')]
+    public function testDeleteResultsByUserErrorsAndSuccess(): void
+    {
+        $ownUser = $this->getRoleUser();
+        $otherUser = $this->createTestUser('other-del@miw.upm.es');
+        $this->createTestResult(15, $ownUser);
+        $this->createTestResult(30, $otherUser);
+
+        // 401 sin token
+        self::$client->request(Request::METHOD_DELETE, '/api/v1/users/' . $ownUser->getId() . '/results.json');
+        $this->checkResponseErrorMessage(
+            self::$client->getResponse(),
+            Response::HTTP_UNAUTHORIZED
+        );
+
+        // 404 usuario inexistente
+        self::$client->request(
+            Request::METHOD_DELETE,
+            '/api/v1/users/999999/results.json',
+            [],
+            [],
+            $this->getAdminHeaders()
+        );
+        $this->checkResponseErrorMessage(
+            self::$client->getResponse(),
+            Response::HTTP_NOT_FOUND
+        );
+
+        // 403 ROLE_USER intentando borrar los de otro usuario
+        self::$client->request(
+            Request::METHOD_DELETE,
+            '/api/v1/users/' . $otherUser->getId() . '/results.json',
+            [],
+            [],
+            $this->getUserHeaders()
+        );
+        $this->checkResponseErrorMessage(
+            self::$client->getResponse(),
+            Response::HTTP_FORBIDDEN
+        );
+
+        // 204 ROLE_USER borra solo los suyos
+        self::$client->request(
+            Request::METHOD_DELETE,
+            '/api/v1/users/' . $ownUser->getId() . '/results.json',
+            [],
+            [],
+            $this->getUserHeaders()
+        );
+        self::assertSame(Response::HTTP_NO_CONTENT, self::$client->getResponse()->getStatusCode());
+
+        // Comprobar que el otro usuario conserva su resultado
+        self::$client->request(
+            Request::METHOD_GET,
+            '/api/v1/users/' . $otherUser->getId() . '/results.json',
+            [],
+            [],
+            $this->getAdminHeaders()
+        );
+        $otherData = json_decode((string) self::$client->getResponse()->getContent(), true);
+        self::assertCount(1, $otherData['results']);
+
+        // 204 ROLE_ADMIN borra los del otro usuario
+        self::$client->request(
+            Request::METHOD_DELETE,
+            '/api/v1/users/' . $otherUser->getId() . '/results.json',
+            [],
+            [],
+            $this->getAdminHeaders()
+        );
+        self::assertSame(Response::HTTP_NO_CONTENT, self::$client->getResponse()->getStatusCode());
     }
 }
