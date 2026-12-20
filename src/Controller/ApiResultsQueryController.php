@@ -187,4 +187,70 @@ class ApiResultsQueryController extends AbstractController implements ApiResults
             ]
         );
     }
+    /**
+     * @see ApiResultsQueryInterface::statsAction()
+     */
+    #[Route(
+        path: '/stats.{_format}',
+        name: 'stats',
+        requirements: ['_format' => 'json|xml'],
+        defaults: ['_format' => 'json'],
+        methods: [Request::METHOD_GET, Request::METHOD_HEAD],
+        priority: 10,
+    )]
+    public function statsAction(Request $request): Response
+    {
+        $format = Utils::getFormat($request);
+        if (!$this->isGranted('IS_AUTHENTICATED_FULLY')) {
+            return Utils::errorMessage( // 401
+                Response::HTTP_UNAUTHORIZED,
+                'UNAUTHORIZED: Invalid credentials.',
+                $format
+            );
+        }
+
+        /** @var User $currentUser */
+        $currentUser = $this->getUser();
+        $repository = $this->entityManager->getRepository(Result::class);
+
+        $results = $this->isGranted(self::ROLE_ADMIN)
+            ? $repository->findAll()
+            : $repository->findBy([Result::USER_ATTR => $currentUser->getId()]);
+
+        return Utils::apiResponse(
+            Response::HTTP_OK,
+            $request->isMethod(Request::METHOD_GET)
+                ? $this->calculateStats($results)
+                : null,
+            $format
+        );
+    }
+    /**
+     * @param list<Result> $results
+     * @return array{count: int, sum: int, min?: int, max?: int, avg?: float}
+     */
+    private function calculateStats(array $results): array
+    {
+        if ($results === []) {
+            return [
+                'count' => 0,
+                'sum' => 0,
+            ];
+        }
+
+        $values = array_map(
+            static fn (Result $result): int => $result->getResult(),
+            $results
+        );
+        $count = count($values);
+        $sum = array_sum($values);
+
+        return [
+            'count' => $count,
+            'sum' => $sum,
+            'min' => min($values),
+            'max' => max($values),
+            'avg' => round($sum / $count, 2),
+        ];
+    }
 }
