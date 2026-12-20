@@ -40,4 +40,9 @@ interface ApiResultsQueryInterface
      * @param int|null $resultId Result id
      */
     public function optionsAction(?int $resultId): Response;
+
+    /**
+     * Summary: Returns statistics for accessible results.
+     */
+    public function statsAction(Request $request): Response;
 }
